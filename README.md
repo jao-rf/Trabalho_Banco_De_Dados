@@ -42,7 +42,7 @@ As baixas ganham uma tabela própria, com data, quantidade e motivo. Triggers at
 
 Os empréstimos ficam em duas tabelas: uma com o discente, a finalidade e as datas, e outra com os itens emprestados, a data em que cada um voltou e a condição em que voltou. Views mostram quem está com cada material e quais empréstimos estão atrasados.
 
-Cada item tem um local de armazenamento, e cada entrada, baixa ou compra guarda o discente que a registrou. Restrições (NOT NULL, CHECK e chaves estrangeiras) e triggers impedem dados inválidos, como emprestar mais do que está disponível ou emprestar para um discente inativo.
+Cada item tem um local de armazenamento, e cada entrada, baixa ou compra guarda o discente que a registrou. As chaves estrangeiras e as restrições NOT NULL e CHECK impedem lançamentos para produtos ou discentes que não existem, campos obrigatórios vazios e códigos fora da lista, como um motivo de baixa que não existe. Os triggers recusam uma baixa maior do que o estoque e um empréstimo maior do que a quantidade disponível, e a procedure de empréstimo recusa discentes inativos.
 
 ## Estrutura do banco
 
@@ -59,6 +59,28 @@ Os empréstimos usam `emprestimo`, com o discente, a finalidade, as datas e a si
 `em_estoque` é tudo o que o PET tem, inclusive o que está emprestado. O disponível (em estoque menos o emprestado) é calculado na hora pela view `vw_estoque` e pela função `fn_disponivel`, para nunca ficar desatualizado.
 
 **Dados:** os 139 produtos, as entradas e as 25 compras vêm da planilha do PET. Os discentes, locais, baixas e empréstimos são fictícios, criados para testar o banco.
+
+## Projeto lógico, projeto físico e scripts SQL
+
+- **Projeto lógico:** o diagrama entidade-relacionamento `tabelas.erd`, com as 9 tabelas, seus atributos, as chaves primárias e estrangeiras e os relacionamentos. Ele foi feito com a extensão ERD Editor do VS Code; para ver o diagrama, abra o arquivo no VS Code com a extensão instalada.
+- **Projeto físico (DDL):** a primeira parte do `codigo.sql`, com os `CREATE TABLE` nos tipos do PostgreSQL, as chaves primárias e estrangeiras, as restrições NOT NULL e CHECK e os valores padrão.
+- **Dados (DML):** a segunda parte do `codigo.sql`, com os `INSERT` de todas as tabelas.
+- **Views:** `views.sql`, com `vw_estoque`, `vw_estoque_baixo`, `vw_material_emprestado` e `vw_emprestimos_atrasados`.
+- **Functions:** `funcoes_almoxarifado.sql`, com `fn_disponivel`, `fn_buscar_produto`, `fn_quem_esta_com`, `fn_historico_discente` e `fn_baixas_periodo`.
+- **Triggers:** `triggers.sql`, com os gatilhos que recalculam o nível do estoque, somam as entradas, descontam as baixas e conferem a quantidade disponível nos empréstimos.
+- **Stored procedures:** `procedures.sql`, com `sp_registrar_emprestimo`, `sp_devolver_emprestimo`, `sp_registrar_baixa` e `sp_atualizar_atrasados`.
+
+## Ordem de execução
+
+Os scripts devem ser executados num banco PostgreSQL vazio, nesta ordem:
+
+1. `codigo.sql`
+2. `views.sql`
+3. `funcoes_almoxarifado.sql`
+4. `triggers.sql`
+5. `procedures.sql`
+
+A ordem importa: as funções consultam as views, então as views precisam existir antes. Os triggers vêm depois dos `INSERT` do `codigo.sql` porque atualizam o estoque a cada entrada e baixa; se já existissem durante a carga dos dados, o estoque seria contado em dobro.
 
 ## Limitações e próximos passos
 
